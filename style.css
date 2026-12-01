@@ -499,3 +499,10 @@ body::-webkit-scrollbar {
     padding: 20px;
   }
 }
+html, body {
+  overflow-x: hidden !important;
+}
+
+#desktop {
+  background: linear-gradient(135deg, #17152f, #493b78, #8064e9) fixed !important;
+}
