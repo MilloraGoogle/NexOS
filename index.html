@@ -1,0 +1,103 @@
+
+<div id="desktop">
+  <div class="icons">
+    <div class="icon" onclick="openApp('computer')">
+      <span>🖥️</span><p>My Computer</p>
+    </div>
+    <div class="icon" onclick="openApp('files')">
+      <span>📁</span><p>Files</p>
+    </div>
+    <div class="icon" onclick="openApp('settings')">
+      <span>⚙️</span><p>Settings</p>
+    </div>
+    <div class="icon" onclick="openApp('store')">
+      <span>🛍️</span><p>NexStore</p>
+    </div>
+  </div>
+
+  <div id="windowArea"></div>
+
+  <div id="taskbar">
+    <button onclick="toggleStart()">⊞</button>
+    <span>NexOS</span>
+    <button id="lockButton" onclick="lockNexOS()" title="Lock NexOS">🔒</button>
+    <div id="clock">--:--</div>
+  </div>
+
+  <div id="startMenu" class="hidden">
+    <h2>NexOS</h2>
+    <button onclick="openApp('computer')">🖥️ My Computer</button>
+    <button onclick="openApp('files')">📁 Files</button>
+    <button onclick="openApp('settings')">⚙️ Settings</button>
+    <button onclick="openApp('store')">🛍️ NexStore</button>
+    <button onclick="lockNexOS()">🔒 Lock NexOS</button>
+  </div>
+
+  <!-- NEXLOCK -->
+  <div id="nexLock" class="lockScreen">
+    <div class="lockContent">
+      <div id="lockTime" class="lockTime">00:00</div>
+      <div id="lockDate" class="lockDate">Loading date...</div>
+
+      <img id="lockAvatar" class="lockAvatar" alt="Profile picture">
+
+      <h2 id="lockUsername">NexOS User</h2>
+      <p id="lockMessage">Enter your PIN or password to unlock</p>
+
+      <form id="unlockForm">
+        <input
+          id="unlockInput"
+          type="password"
+          autocomplete="current-password"
+          placeholder="PIN or password"
+          required
+        >
+        <button type="submit">Unlock →</button>
+      </form>
+
+      <p id="unlockStatus" class="lockStatus"></p>
+    </div>
+    <div class="lockFooter">NexOS • Secured by NexLock 🔒</div>
+  </div>
+
+  <!-- FIRST-TIME SETUP -->
+  <div id="lockSetup" class="lockScreen hidden">
+    <div class="setupContent">
+      <h1>🔒 Welcome to NexLock</h1>
+      <p>Let's set up your NexOS profile.</p>
+
+      <img id="setupAvatarPreview" class="lockAvatar" alt="Profile preview">
+
+      <label class="uploadLabel">
+        🖼️ Upload profile picture
+        <input type="file" id="setupAvatar" accept="image/png,image/jpeg,image/webp">
+      </label>
+
+      <input id="setupUsername" placeholder="Your username" maxlength="24">
+
+      <h3>Choose your lock method</h3>
+
+      <select id="lockMethod">
+        <option value="pin">PIN</option>
+        <option value="password">Password</option>
+      </select>
+
+      <input
+        id="setupCredential"
+        type="password"
+        placeholder="Create a 4–8 digit PIN"
+        autocomplete="new-password"
+      >
+
+      <input
+        id="setupConfirm"
+        type="password"
+        placeholder="Confirm your PIN"
+        autocomplete="new-password"
+      >
+
+      <button id="createLock">Create NexLock →</button>
+      <p id="setupStatus" class="lockStatus"></p>
+    </div>
+  </div>
+</div>
