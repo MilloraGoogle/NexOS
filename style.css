@@ -733,3 +733,29 @@ body::-webkit-scrollbar {
     padding: 0 10px;
   }
 }
+
+/* DESKTOP ICON MOVEMENT */
+
+.icons {
+  position: relative;
+  width: 100%;
+  min-height: calc(100vh - 90px);
+}
+
+.icon {
+  position: absolute;
+  left: 0;
+  top: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  z-index: 1;
+}
+
+.icon.dragging {
+  cursor: grabbing;
+  z-index: 50;
+  background: #ffffff35;
+  transform: scale(1.05);
+}
+
