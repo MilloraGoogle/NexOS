@@ -428,7 +428,10 @@ function renderDesktopApps() {
     icon.className = "icon";
     icon.dataset.installedApp = id;
     icon.innerHTML = `<span>${app[1]}</span><p>${app[0]}</p>`;
-    icon.onclick = () => openApp(id);
+    setupDraggableIcon(icon, "computer");
+ icon.onclick = () => openApp(id);
+
+setupDraggableIcon(icon, id);
 
     icons.appendChild(icon);
   });
@@ -1451,3 +1454,105 @@ if (profile && lockCredential) {
 } else {
   showSetupScreen();
 }
+
+/* DESKTOP ICON POSITIONS */
+
+const iconPositionsKey = "nexos-icon-positions";
+
+function getIconPositions() {
+  try {
+    return JSON.parse(localStorage.getItem(iconPositionsKey)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function saveIconPositions(positions) {
+  localStorage.setItem(iconPositionsKey, JSON.stringify(positions));
+}
+
+function setupDraggableIcon(icon, id) {
+  const positions = getIconPositions();
+
+  if (positions[id]) {
+    icon.style.left = positions[id].left + "px";
+    icon.style.top = positions[id].top + "px";
+  }
+
+  let dragging = false;
+  let moved = false;
+  let startX = 0;
+  let startY = 0;
+  let startLeft = 0;
+  let startTop = 0;
+
+  icon.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+
+    dragging = true;
+    moved = false;
+
+    const rect = icon.getBoundingClientRect();
+    const parent = icon.parentElement.getBoundingClientRect();
+
+    startX = e.clientX;
+    startY = e.clientY;
+    startLeft = rect.left - parent.left;
+    startTop = rect.top - parent.top;
+
+    icon.classList.add("dragging");
+    icon.setPointerCapture(e.pointerId);
+  });
+
+  icon.addEventListener("pointermove", e => {
+    if (!dragging) return;
+
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+      moved = true;
+    }
+
+    if (!moved) return;
+
+    const maxLeft = Math.max(0, icon.parentElement.clientWidth - icon.offsetWidth);
+    const maxTop = Math.max(0, icon.parentElement.clientHeight - icon.offsetHeight);
+
+    const left = Math.max(0, Math.min(maxLeft, startLeft + dx));
+    const top = Math.max(0, Math.min(maxTop, startTop + dy));
+
+    icon.style.left = left + "px";
+    icon.style.top = top + "px";
+  });
+
+  function stopDragging() {
+    if (!dragging) return;
+
+    dragging = false;
+    icon.classList.remove("dragging");
+
+    if (moved) {
+      const positions = getIconPositions();
+
+      positions[id] = {
+        left: parseFloat(icon.style.left) || 0,
+        top: parseFloat(icon.style.top) || 0
+      };
+
+      saveIconPositions(positions);
+    }
+  }
+
+  icon.addEventListener("pointerup", stopDragging);
+  icon.addEventListener("pointercancel", stopDragging);
+
+  icon.addEventListener("click", e => {
+    if (moved) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      moved = false;
+    }
+  }, true);
+}
+
