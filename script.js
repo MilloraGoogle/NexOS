@@ -1474,10 +1474,16 @@ function saveIconPositions(positions) {
 function setupDraggableIcon(icon, id) {
   const positions = getIconPositions();
 
-  if (positions[id]) {
-    icon.style.left = positions[id].left + "px";
-    icon.style.top = positions[id].top + "px";
-  }
+const desktopIcons = [...document.querySelectorAll(".icon")];
+const index = desktopIcons.indexOf(icon);
+
+if (positions[id]) {
+  icon.style.left = positions[id].left + "px";
+  icon.style.top = positions[id].top + "px";
+} else {
+  icon.style.left = "20px";
+  icon.style.top = (20 + index * 100) + "px";
+}
 
   let dragging = false;
   let moved = false;
