@@ -43,19 +43,27 @@ body::-webkit-scrollbar {
 }
 
 .icons {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 20px;
-  width: 90px;
+  width: 100%;
+  min-height: calc(100vh - 90px);
 }
 
 .icon {
+  position: absolute;
+  left: 0;
+  top: 0;
   width: 85px;
   text-align: center;
   padding: 8px;
-  cursor: pointer;
+  cursor: grab;
   border-radius: 8px;
   transition: background 0.15s;
+  touch-action: none;
+  user-select: none;
+  z-index: 1;
 }
 
 .icon:hover {
@@ -70,6 +78,13 @@ body::-webkit-scrollbar {
   font-size: 12px;
   margin: 5px 0;
   overflow-wrap: anywhere;
+}
+
+.icon.dragging {
+  cursor: grabbing;
+  z-index: 50;
+  background: #ffffff35;
+  transform: scale(1.05);
 }
 
 /* =========================
@@ -307,6 +322,16 @@ body::-webkit-scrollbar {
 
 .storeCard button {
   flex-shrink: 0;
+}
+
+.storeCard button[data-uninstall] {
+  background: #b94b68;
+  font-size: 11px;
+  padding: 9px;
+}
+
+.storeCard button[data-uninstall]:hover {
+  background: #d65b79;
 }
 
 /* =========================
@@ -733,29 +758,3 @@ body::-webkit-scrollbar {
     padding: 0 10px;
   }
 }
-
-/* DESKTOP ICON MOVEMENT */
-
-.icons {
-  position: relative;
-  width: 100%;
-  min-height: calc(100vh - 90px);
-}
-
-.icon {
-  position: absolute;
-  left: 0;
-  top: 0;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  z-index: 1;
-}
-
-.icon.dragging {
-  cursor: grabbing;
-  z-index: 50;
-  background: #ffffff35;
-  transform: scale(1.05);
-}
-
