@@ -23,6 +23,7 @@ const storeApps = {
   tasks: ["NexTasks", "✅", "Manage your to-do lists.", "Productivity"],
   paint: ["NexPaint", "🎨", "Draw your own artwork.", "Creativity"],
   snake: ["NexSnake", "🐍", "Play the classic Snake game.", "Entertainment"],
+  games: ["NexGames", "🎮", "Your gaming library.", "Entertainment"],
   music: ["NexMusic", "🎵", "Play your own music files.", "Entertainment"],
   clock: ["NexClock", "⏰", "Clock and stopwatch.", "Utilities"]
 };
@@ -985,6 +986,26 @@ function getAppHTML(id) {
       <button id="startSnake">Start / Restart</button>
     `,
 
+    /* NEW: NEXGAMES */
+
+    games: `
+      <div class="nexGames">
+        <h2>🎮 NexGames</h2>
+        <p>Welcome to your NexOS gaming hub!</p>
+
+        <div class="gameCard">
+          <div class="gameEmoji">🐍</div>
+          <h3>NexSnake</h3>
+          <p>The classic Snake arcade game.</p>
+          <span class="gameAvailable">● AVAILABLE</span>
+          <br><br>
+          <button id="playNexSnake">▶ PLAY</button>
+        </div>
+
+        <p class="gamesComingSoon">More games coming soon!</p>
+      </div>
+    `,
+
     music: `
       <h2>🎵 NexMusic</h2>
       <input type="file" id="musicFile" accept="audio/*">
@@ -1015,6 +1036,20 @@ function getAppHTML(id) {
 
 function setupApp(id, win) {
   const $ = selector => win.querySelector(selector);
+
+  /* NEW: NEXGAMES FUNCTIONALITY */
+
+  if (id === "games") {
+    $("#playNexSnake").onclick = () => {
+      if (!installedApps.includes("snake")) {
+        installedApps.push("snake");
+        saveInstalled();
+        renderDesktopApps();
+      }
+
+      openApp("snake");
+    };
+  }
 
   if (id === "notes") {
     $("#notesText").value = localStorage.getItem("nexos-notes") || "";
