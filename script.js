@@ -14,6 +14,132 @@ function readJSON(key, fallback) {
 
 let installedApps = readJSON("nexos-installed", []);
 
+function saveInstalled() {
+  localStorage.setItem("nexos-installed", JSON.stringify(installedApps));
+}
+
+/* DESKTOP ICON POSITIONS */
+
+const iconPositionsKey = "nexos-icon-positions";
+
+function getIconPositions() {
+  try {
+    return JSON.parse(localStorage.getItem(iconPositionsKey)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function saveIconPositions(positions) {
+  localStorage.setItem(iconPositionsKey, JSON.stringify(positions));
+}
+
+function setupDraggableIcon(icon, id) {
+  const positions = getIconPositions();
+
+  if (positions[id]) {
+    icon.style.left = positions[id].left + "px";
+    icon.style.top = positions[id].top + "px";
+  } else {
+    const parent = icon.parentElement;
+    const allIcons = [...parent.querySelectorAll(".icon")];
+    const index = allIcons.indexOf(icon);
+
+    const column = Math.floor(index / 6);
+    const row = index % 6;
+
+    icon.style.left = (20 + column * 105) + "px";
+    icon.style.top = (20 + row * 100) + "px";
+  }
+
+  let dragging = false;
+  let moved = false;
+  let startX = 0;
+  let startY = 0;
+  let startLeft = 0;
+  let startTop = 0;
+
+  icon.addEventListener("pointerdown", event => {
+    if (event.button !== 0) return;
+
+    dragging = true;
+    moved = false;
+
+    const rect = icon.getBoundingClientRect();
+    const parent = icon.parentElement.getBoundingClientRect();
+
+    startX = event.clientX;
+    startY = event.clientY;
+    startLeft = rect.left - parent.left;
+    startTop = rect.top - parent.top;
+
+    icon.classList.add("dragging");
+    icon.setPointerCapture(event.pointerId);
+  });
+
+  icon.addEventListener("pointermove", event => {
+    if (!dragging) return;
+
+    const dx = event.clientX - startX;
+    const dy = event.clientY - startY;
+
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+      moved = true;
+    }
+
+    if (!moved) return;
+
+    const maxLeft = Math.max(
+      0,
+      icon.parentElement.clientWidth - icon.offsetWidth
+    );
+
+    const maxTop = Math.max(
+      0,
+      icon.parentElement.clientHeight - icon.offsetHeight
+    );
+
+    const left = Math.max(0, Math.min(maxLeft, startLeft + dx));
+    const top = Math.max(0, Math.min(maxTop, startTop + dy));
+
+    icon.style.left = left + "px";
+    icon.style.top = top + "px";
+  });
+
+  function stopDragging() {
+    if (!dragging) return;
+
+    dragging = false;
+    icon.classList.remove("dragging");
+
+    if (moved) {
+      const positions = getIconPositions();
+
+      positions[id] = {
+        left: parseFloat(icon.style.left) || 0,
+        top: parseFloat(icon.style.top) || 0
+      };
+
+      saveIconPositions(positions);
+    }
+  }
+
+  icon.addEventListener("pointerup", stopDragging);
+
+  icon.addEventListener("pointercancel", () => {
+    stopDragging();
+    moved = false;
+  });
+
+  icon.addEventListener("click", event => {
+    if (moved) {
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      moved = false;
+    }
+  }, true);
+}
+
 /* STORE APPS */
 
 const storeApps = {
@@ -27,10 +153,6 @@ const storeApps = {
   music: ["NexMusic", "🎵", "Play your own music files.", "Entertainment"],
   clock: ["NexClock", "⏰", "Clock and stopwatch.", "Utilities"]
 };
-
-function saveInstalled() {
-  localStorage.setItem("nexos-installed", JSON.stringify(installedApps));
-}
 
 /* NEXLOCK PROFILE */
 
@@ -106,11 +228,11 @@ function updateLockClock() {
 function refreshLockProfile() {
   if (!profile) return;
 
-  document.getElementById("lockUsername").textContent =
-    profile.username;
+  const username = document.getElementById("lockUsername");
+  const avatar = document.getElementById("lockAvatar");
 
-  document.getElementById("lockAvatar").src =
-    profile.avatar || defaultAvatar();
+  if (username) username.textContent = profile.username;
+  if (avatar) avatar.src = profile.avatar || defaultAvatar();
 }
 
 function showLockScreen() {
@@ -340,7 +462,7 @@ document.getElementById("unlockForm").onsubmit = async event => {
   try {
     const hashed = await hashCredential(value);
 
-    if (hashed === lockCredential.hash) {
+    if (lockCredential && hashed === lockCredential.hash) {
       unlockNexOS();
     } else {
       status.textContent = "Incorrect PIN or password. Try again.";
@@ -419,6 +541,7 @@ function renderDesktopApps() {
   document.querySelectorAll("[data-installed-app]").forEach(el => el.remove());
 
   const icons = document.querySelector(".icons");
+  if (!icons) return;
 
   installedApps.forEach(id => {
     const app = storeApps[id];
@@ -428,13 +551,47 @@ function renderDesktopApps() {
     icon.className = "icon";
     icon.dataset.installedApp = id;
     icon.innerHTML = `<span>${app[1]}</span><p>${app[0]}</p>`;
-    setupDraggableIcon(icon, "computer");
- icon.onclick = () => openApp(id);
-
-setupDraggableIcon(icon, id);
 
     icons.appendChild(icon);
+
+    setupDraggableIcon(icon, id);
+
+    icon.onclick = () => openApp(id);
+
+    icon.addEventListener("contextmenu", event => {
+      event.preventDefault();
+
+      if (confirm(`Uninstall ${app[0]}?`)) {
+        uninstallApp(id);
+      }
+    });
   });
+}
+
+/* UNINSTALL APPS */
+
+function uninstallApp(id) {
+  if (!installedApps.includes(id)) return;
+
+  const app = storeApps[id];
+  if (!app) return;
+
+  installedApps = installedApps.filter(appId => appId !== id);
+  saveInstalled();
+
+  document.querySelectorAll(".appWindow").forEach(win => {
+    if (win.dataset.appId === id) {
+      if (win._cleanup) win._cleanup();
+
+      if (activeWindow === win) {
+        activeWindow = null;
+      }
+
+      win.remove();
+    }
+  });
+
+  renderDesktopApps();
 }
 
 /* NEXSTORE */
@@ -464,9 +621,11 @@ function storeHTML() {
             <strong>${app[0]}</strong>
             <p>${app[2]}</p>
           </div>
-          <button data-get="${id}">
-            ${installed ? "OPEN" : "GET"}
-          </button>
+          ${
+            installed
+              ? `<button data-uninstall="${id}">UNINSTALL</button>`
+              : `<button data-get="${id}">GET</button>`
+          }
         </div>
       `;
     });
@@ -532,10 +691,10 @@ function setupWindowControls(win) {
   let offsetX = 0;
   let offsetY = 0;
 
-  bar.addEventListener("pointerdown", e => {
-    if (e.target.closest("button")) return;
+  bar.addEventListener("pointerdown", event => {
+    if (event.target.closest("button")) return;
     if (win.classList.contains("fullscreen")) return;
-    if (e.button !== 0) return;
+    if (event.button !== 0) return;
 
     dragging = true;
 
@@ -545,29 +704,29 @@ function setupWindowControls(win) {
     win.style.left = rect.left + "px";
     win.style.top = rect.top + "px";
 
-    offsetX = e.clientX - rect.left;
-    offsetY = e.clientY - rect.top;
+    offsetX = event.clientX - rect.left;
+    offsetY = event.clientY - rect.top;
 
-    bar.setPointerCapture(e.pointerId);
+    bar.setPointerCapture(event.pointerId);
   });
 
-  bar.addEventListener("pointermove", e => {
+  bar.addEventListener("pointermove", event => {
     if (!dragging) return;
 
-    win.style.left = (e.clientX - offsetX) + "px";
-    win.style.top = (e.clientY - offsetY) + "px";
+    win.style.left = (event.clientX - offsetX) + "px";
+    win.style.top = (event.clientY - offsetY) + "px";
   });
 
   bar.addEventListener("pointerup", () => dragging = false);
   bar.addEventListener("pointercancel", () => dragging = false);
 
   win.querySelectorAll(".resizeHandle").forEach(handle => {
-    handle.addEventListener("pointerdown", e => {
+    handle.addEventListener("pointerdown", event => {
       if (win.classList.contains("fullscreen")) return;
-      if (e.button !== 0) return;
+      if (event.button !== 0) return;
 
-      e.preventDefault();
-      e.stopPropagation();
+      event.preventDefault();
+      event.stopPropagation();
 
       activeWindow = win;
       win.style.zIndex = ++topWindow;
@@ -585,14 +744,14 @@ function setupWindowControls(win) {
       win.style.width = rect.width + "px";
       win.style.height = rect.height + "px";
 
-      const startX = e.clientX;
-      const startY = e.clientY;
+      const startX = event.clientX;
+      const startY = event.clientY;
       const startLeft = rect.left;
       const startTop = rect.top;
       const startWidth = rect.width;
       const startHeight = rect.height;
 
-      handle.setPointerCapture(e.pointerId);
+      handle.setPointerCapture(event.pointerId);
 
       function resize(moveEvent) {
         const dx = moveEvent.clientX - startX;
@@ -723,6 +882,7 @@ function openApp(id) {
   const win = document.createElement("div");
 
   win.className = "appWindow";
+  win.dataset.appId = id;
   win.style.zIndex = ++topWindow;
 
   win.innerHTML = `
@@ -770,8 +930,6 @@ function openApp(id) {
 
 function setupSettings(win) {
   const $ = selector => win.querySelector(selector);
-
-  /* WALLPAPER */
 
   const preview = $("#wallpaperPreview");
   const fileInput = $("#wallpaperFile");
@@ -849,8 +1007,6 @@ function setupSettings(win) {
     status.textContent = "Original wallpaper restored!";
   };
 
-  /* PROFILE AND CREDENTIAL SETTINGS */
-
   $("#settingsUsername").textContent = profile.username;
 
   $("#editLockProfile").onclick = () => {
@@ -917,21 +1073,36 @@ function setupSettings(win) {
 /* STORE BUTTONS */
 
 function setupStore(win) {
-  win.querySelectorAll("[data-get]").forEach(button => {
+  const content = win.querySelector("#storeContent");
+
+  content.querySelectorAll("[data-get]").forEach(button => {
     button.onclick = () => {
       const id = button.dataset.get;
 
-      if (installedApps.includes(id)) {
-        openApp(id);
-        return;
+      if (!installedApps.includes(id)) {
+        installedApps.push(id);
+        saveInstalled();
+        renderDesktopApps();
       }
 
-      installedApps.push(id);
-      saveInstalled();
-      renderDesktopApps();
-
-      win.querySelector("#storeContent").innerHTML = storeHTML();
+      content.innerHTML = storeHTML();
       setupStore(win);
+    };
+  });
+
+  content.querySelectorAll("[data-uninstall]").forEach(button => {
+    button.onclick = () => {
+      const id = button.dataset.uninstall;
+      const app = storeApps[id];
+
+      if (confirm(`Uninstall ${app[0]}?`)) {
+        uninstallApp(id);
+
+        if (win.isConnected) {
+          content.innerHTML = storeHTML();
+          setupStore(win);
+        }
+      }
     };
   });
 }
@@ -989,8 +1160,6 @@ function getAppHTML(id) {
       <button id="startSnake">Start / Restart</button>
     `,
 
-    /* NEW: NEXGAMES */
-
     games: `
       <div class="nexGames">
         <h2>🎮 NexGames</h2>
@@ -1040,7 +1209,7 @@ function getAppHTML(id) {
 function setupApp(id, win) {
   const $ = selector => win.querySelector(selector);
 
-  /* NEW: NEXGAMES FUNCTIONALITY */
+  /* NEXGAMES */
 
   if (id === "games") {
     $("#playNexSnake").onclick = () => {
@@ -1054,6 +1223,8 @@ function setupApp(id, win) {
     };
   }
 
+  /* NOTES */
+
   if (id === "notes") {
     $("#notesText").value = localStorage.getItem("nexos-notes") || "";
 
@@ -1062,6 +1233,8 @@ function setupApp(id, win) {
       $("#notesStatus").textContent = "Saved! 💜";
     };
   }
+
+  /* CALCULATOR */
 
   if (id === "calculator") {
     let first = null;
@@ -1107,6 +1280,8 @@ function setupApp(id, win) {
       };
     });
   }
+
+  /* TASKS */
 
   if (id === "tasks") {
     let tasks = readJSON("nexos-tasks", []);
@@ -1160,6 +1335,8 @@ function setupApp(id, win) {
     draw();
   }
 
+  /* CALENDAR */
+
   if (id === "calendar") {
     let events = readJSON("nexos-events", []);
 
@@ -1201,6 +1378,8 @@ function setupApp(id, win) {
     draw();
   }
 
+  /* PAINT */
+
   if (id === "paint") {
     const canvas = $("#paintCanvas");
     const ctx = canvas.getContext("2d");
@@ -1210,31 +1389,31 @@ function setupApp(id, win) {
 
     let drawing = false;
 
-    canvas.onpointerdown = e => {
+    canvas.onpointerdown = event => {
       drawing = true;
-      canvas.setPointerCapture(e.pointerId);
+      canvas.setPointerCapture(event.pointerId);
 
-      const r = canvas.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
 
       ctx.beginPath();
       ctx.moveTo(
-        (e.clientX - r.left) * canvas.width / r.width,
-        (e.clientY - r.top) * canvas.height / r.height
+        (event.clientX - rect.left) * canvas.width / rect.width,
+        (event.clientY - rect.top) * canvas.height / rect.height
       );
     };
 
-    canvas.onpointermove = e => {
+    canvas.onpointermove = event => {
       if (!drawing) return;
 
-      const r = canvas.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
 
       ctx.lineWidth = $("#brushSize").value;
       ctx.lineCap = "round";
       ctx.strokeStyle = $("#brushColor").value;
 
       ctx.lineTo(
-        (e.clientX - r.left) * canvas.width / r.width,
-        (e.clientY - r.top) * canvas.height / r.height
+        (event.clientX - rect.left) * canvas.width / rect.width,
+        (event.clientY - rect.top) * canvas.height / rect.height
       );
 
       ctx.stroke();
@@ -1256,6 +1435,8 @@ function setupApp(id, win) {
     };
   }
 
+  /* MUSIC */
+
   if (id === "music") {
     let currentURL = null;
 
@@ -1273,6 +1454,8 @@ function setupApp(id, win) {
       if (currentURL) URL.revokeObjectURL(currentURL);
     };
   }
+
+  /* CLOCK */
 
   if (id === "clock") {
     let elapsed = 0;
@@ -1307,6 +1490,8 @@ function setupApp(id, win) {
     update();
   }
 
+  /* FILES */
+
   if (id === "files") {
     $("#filePicker").onchange = () => {
       const list = $("#fileList");
@@ -1321,6 +1506,8 @@ function setupApp(id, win) {
       });
     };
   }
+
+  /* SNAKE */
 
   if (id === "snake") {
     const canvas = $("#snakeCanvas");
@@ -1359,8 +1546,8 @@ function setupApp(id, win) {
 
       ctx.fillStyle = "#8064e9";
 
-      snake.forEach(p => {
-        ctx.fillRect(p.x * 15, p.y * 15, 13, 13);
+      snake.forEach(point => {
+        ctx.fillRect(point.x * 15, point.y * 15, 13, 13);
       });
 
       ctx.fillStyle = "#ff6b8a";
@@ -1378,7 +1565,7 @@ function setupApp(id, win) {
       if (
         head.x < 0 || head.x >= 20 ||
         head.y < 0 || head.y >= 20 ||
-        snake.some(p => p.x === head.x && p.y === head.y)
+        snake.some(point => point.x === head.x && point.y === head.y)
       ) {
         active = false;
         clearInterval(timer);
@@ -1397,7 +1584,7 @@ function setupApp(id, win) {
             x: Math.floor(Math.random() * 20),
             y: Math.floor(Math.random() * 20)
           };
-        } while (snake.some(p => p.x === food.x && p.y === food.y));
+        } while (snake.some(point => point.x === food.x && point.y === food.y));
       } else {
         snake.pop();
       }
@@ -1405,7 +1592,7 @@ function setupApp(id, win) {
       draw();
     }
 
-    function key(e) {
+    function key(event) {
       const dirs = {
         ArrowUp: { x: 0, y: -1 },
         ArrowDown: { x: 0, y: 1 },
@@ -1413,11 +1600,11 @@ function setupApp(id, win) {
         ArrowRight: { x: 1, y: 0 }
       };
 
-      if (!active || !dirs[e.key]) return;
+      if (!active || !dirs[event.key]) return;
 
-      e.preventDefault();
+      event.preventDefault();
 
-      const next = dirs[e.key];
+      const next = dirs[event.key];
 
       if (
         next.x !== -direction.x ||
@@ -1447,118 +1634,8 @@ updateLockClock();
 
 setInterval(updateLockClock, 1000);
 
-/* ALWAYS SHOW LOCK SCREEN WHEN NEXOS STARTS */
-
 if (profile && lockCredential) {
   showLockScreen();
 } else {
   showSetupScreen();
 }
-
-/* DESKTOP ICON POSITIONS */
-
-const iconPositionsKey = "nexos-icon-positions";
-
-function getIconPositions() {
-  try {
-    return JSON.parse(localStorage.getItem(iconPositionsKey)) || {};
-  } catch {
-    return {};
-  }
-}
-
-function saveIconPositions(positions) {
-  localStorage.setItem(iconPositionsKey, JSON.stringify(positions));
-}
-
-function setupDraggableIcon(icon, id) {
-  const positions = getIconPositions();
-
-const desktopIcons = [...document.querySelectorAll(".icon")];
-const index = desktopIcons.indexOf(icon);
-
-if (positions[id]) {
-  icon.style.left = positions[id].left + "px";
-  icon.style.top = positions[id].top + "px";
-} else {
-  icon.style.left = "20px";
-  icon.style.top = (20 + index * 100) + "px";
-}
-
-  let dragging = false;
-  let moved = false;
-  let startX = 0;
-  let startY = 0;
-  let startLeft = 0;
-  let startTop = 0;
-
-  icon.addEventListener("pointerdown", e => {
-    if (e.button !== 0) return;
-
-    dragging = true;
-    moved = false;
-
-    const rect = icon.getBoundingClientRect();
-    const parent = icon.parentElement.getBoundingClientRect();
-
-    startX = e.clientX;
-    startY = e.clientY;
-    startLeft = rect.left - parent.left;
-    startTop = rect.top - parent.top;
-
-    icon.classList.add("dragging");
-    icon.setPointerCapture(e.pointerId);
-  });
-
-  icon.addEventListener("pointermove", e => {
-    if (!dragging) return;
-
-    const dx = e.clientX - startX;
-    const dy = e.clientY - startY;
-
-    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
-      moved = true;
-    }
-
-    if (!moved) return;
-
-    const maxLeft = Math.max(0, icon.parentElement.clientWidth - icon.offsetWidth);
-    const maxTop = Math.max(0, icon.parentElement.clientHeight - icon.offsetHeight);
-
-    const left = Math.max(0, Math.min(maxLeft, startLeft + dx));
-    const top = Math.max(0, Math.min(maxTop, startTop + dy));
-
-    icon.style.left = left + "px";
-    icon.style.top = top + "px";
-  });
-
-  function stopDragging() {
-    if (!dragging) return;
-
-    dragging = false;
-    icon.classList.remove("dragging");
-
-    if (moved) {
-      const positions = getIconPositions();
-
-      positions[id] = {
-        left: parseFloat(icon.style.left) || 0,
-        top: parseFloat(icon.style.top) || 0
-      };
-
-      saveIconPositions(positions);
-    }
-  }
-
-  icon.addEventListener("pointerup", stopDragging);
-  icon.addEventListener("pointercancel", stopDragging);
-
-  icon.addEventListener("click", e => {
-    if (moved) {
-      e.stopImmediatePropagation();
-      e.preventDefault();
-      moved = false;
-    }
-  }, true);
-}
-
